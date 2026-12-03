@@ -31,9 +31,13 @@ internal object KeePassFieldReferenceResolver {
     }
 
     fun getRawFieldValue(entry: Entry, key: String): String {
-        return extractContent(entry.fields[key] ?: entry.fields.entries.firstOrNull {
+        val field = entry.fields[key] ?: entry.fields.entries.firstOrNull {
             key in standardFieldNames && it.key.equals(key, ignoreCase = true)
-        }?.value)
+        }?.value
+        if (field != null) return extractContent(field)
+        // KDBX 4.1 条目 CustomData：PassVault 1.7.13 起把 PV_* 元数据写在这里，
+        // 不再占用自定义字段。这里兜底读取，老写法（字符串字段）仍然优先。
+        return entry.customData[key]?.value.orEmpty()
     }
 
     fun getFieldValue(
@@ -51,16 +55,21 @@ internal object KeePassFieldReferenceResolver {
     ): String {
         if (keys.isEmpty()) return ""
         val direct = keys.firstNotNullOfOrNull { key ->
-            entry.fields[key]?.let { value ->
-                resolveValue(extractContent(value), entry, context).takeIf { it.isNotBlank() }
+            val raw = entry.fields[key]?.let { extractContent(it) } ?: entry.customData[key]?.value
+            raw?.let { value ->
+                resolveValue(value, entry, context).takeIf { it.isNotBlank() }
             }
         }
         if (direct != null) return direct
 
-        val matched = entry.fields.entries.firstOrNull { (fieldKey, _) ->
+        val matchedField = entry.fields.entries.firstOrNull { (fieldKey, _) ->
             keys.any { it.equals(fieldKey, ignoreCase = true) }
-        } ?: return ""
-        return resolveValue(extractContent(matched.value), entry, context)
+        }?.value?.let { extractContent(it) }
+        val matchedCustom = entry.customData.entries.firstOrNull { (fieldKey, _) ->
+            keys.any { it.equals(fieldKey, ignoreCase = true) }
+        }?.value?.value
+        val matched = matchedField ?: matchedCustom ?: return ""
+        return resolveValue(matched, entry, context)
     }
 
     fun resolveValue(

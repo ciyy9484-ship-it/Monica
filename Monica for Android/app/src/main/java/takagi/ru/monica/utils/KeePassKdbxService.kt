@@ -6160,6 +6160,13 @@ class KeePassKdbxService(
                     value = getFieldValue(entry, key, resolutionContext),
                     isProtected = value is EntryValue.Encrypted
                 )
+            } + entry.customData.filterKeys { it in passvaultMetadataFieldNames }.map { (key, cd) ->
+                // PassVault 1.7.13 起元数据在 CustomData 里；PV_Data 展开用户自定义键值对
+                KeePassRawStringField(
+                    key = key,
+                    value = getFieldValue(entry, key, resolutionContext),
+                    isProtected = false
+                )
             },
             preserveOpaqueMetadata = getFieldValue(entry, FIELD_MONICA_ITEM_TYPE, resolutionContext).isNotBlank() || hasPasskeyFields
         )
