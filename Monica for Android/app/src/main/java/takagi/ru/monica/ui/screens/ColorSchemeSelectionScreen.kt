@@ -50,7 +50,7 @@ fun ColorSchemeSelectionScreen(
         back, onNavigateToCustomColors)
 }
 
-private val classic = listOf(Preset.DEFAULT, Preset.OCEAN_BLUE, Preset.SUNSET_ORANGE, Preset.FOREST_GREEN,
+private val classic = listOf(Preset.DEFAULT, Preset.PASSVAULT_BLUE, Preset.OCEAN_BLUE, Preset.SUNSET_ORANGE, Preset.FOREST_GREEN,
     Preset.TECH_PURPLE, Preset.BLACK_MAMBA, Preset.GREY_STYLE)
 private val catppuccin = listOf(Preset.CATPPUCCIN_LATTE, Preset.CATPPUCCIN_FRAPPE, Preset.CATPPUCCIN_MACCHIATO,
     Preset.CATPPUCCIN_MOCHA)

@@ -8,6 +8,7 @@ import takagi.ru.monica.data.ColorScheme
 internal val ColorScheme.titleResource: Int
     get() = when (this) {
         ColorScheme.DEFAULT -> R.string.default_color_scheme
+        ColorScheme.PASSVAULT_BLUE -> R.string.passvault_blue_scheme
         ColorScheme.OCEAN_BLUE -> R.string.ocean_blue_scheme
         ColorScheme.SUNSET_ORANGE -> R.string.sunset_orange_scheme
         ColorScheme.FOREST_GREEN -> R.string.forest_green_scheme

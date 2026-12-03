@@ -589,6 +589,7 @@ private fun AppearanceStep(
 ) {
     val recommended = listOf(
         ColorScheme.DEFAULT,
+        ColorScheme.PASSVAULT_BLUE,
         ColorScheme.OCEAN_BLUE,
         ColorScheme.FOREST_GREEN,
         ColorScheme.SUNSET_ORANGE,
@@ -1271,6 +1272,7 @@ private fun languageLabelRes(language: Language): Int = when (language) {
 @StringRes
 private fun colorSchemeLabelRes(scheme: ColorScheme): Int = when (scheme) {
     ColorScheme.DEFAULT -> R.string.color_scheme_default
+    ColorScheme.PASSVAULT_BLUE -> R.string.passvault_blue_scheme
     ColorScheme.OCEAN_BLUE -> R.string.ocean_blue_scheme
     ColorScheme.SUNSET_ORANGE -> R.string.sunset_orange_scheme
     ColorScheme.FOREST_GREEN -> R.string.forest_green_scheme
@@ -1291,6 +1293,7 @@ private fun colorSchemeLabelRes(scheme: ColorScheme): Int = when (scheme) {
 }
 
 private fun schemeSwatches(scheme: ColorScheme): List<Color> = when (scheme) {
+    ColorScheme.PASSVAULT_BLUE -> listOf(Color(0xFF3482FF), Color(0xFF34C759), Color(0xFFDCE9FF))
     ColorScheme.OCEAN_BLUE -> listOf(Color(0xFF0B57D0), Color(0xFF00A1C9), Color(0xFFB9E9F2))
     ColorScheme.SUNSET_ORANGE -> listOf(Color(0xFFB84A00), Color(0xFFFF8A50), Color(0xFFFFD7C2))
     ColorScheme.FOREST_GREEN -> listOf(Color(0xFF006C47), Color(0xFF3E8F65), Color(0xFFC8E6C9))

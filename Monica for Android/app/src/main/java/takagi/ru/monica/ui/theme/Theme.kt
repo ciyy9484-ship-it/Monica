@@ -771,10 +771,14 @@ private fun resolvePalette(
             if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
         }
         
+        colorScheme == ColorScheme.PASSVAULT_BLUE -> {
+            if (darkTheme) PassVaultDarkColorScheme else PassVaultLightColorScheme
+        }
+
         colorScheme == ColorScheme.OCEAN_BLUE -> {
             if (darkTheme) OceanBlueDarkColorScheme else OceanBlueLightColorScheme
         }
-        
+
         colorScheme == ColorScheme.SUNSET_ORANGE -> {
             if (darkTheme) SunsetOrangeDarkColorScheme else SunsetOrangeLightColorScheme
         }

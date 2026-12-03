@@ -153,6 +153,7 @@ data class PageAdjustmentSettingsSnapshot(
     val passwordFieldSettingsVersion: Int = 0,
     val passwordContentEditorEnabled: Boolean = false,
     val separateUsernameAccountEnabled: Boolean = false,
+    val hideSettingsItemsEnabled: Boolean = false,
     val presetCustomFieldsJson: String = "[]",
     val passwordFieldVisibility: PageAdjustmentPasswordFieldVisibilitySnapshot =
         PageAdjustmentPasswordFieldVisibilitySnapshot(),
@@ -188,6 +189,7 @@ class SettingsManager(private val context: Context) {
         private val QUICK_SETUP_COMPLETED_KEY = booleanPreferencesKey("quick_setup_completed")
         private val AUTO_LOCK_MINUTES_KEY = intPreferencesKey("auto_lock_minutes")
         private val SCREENSHOT_PROTECTION_KEY = booleanPreferencesKey("screenshot_protection_enabled")
+        private val HIDE_SETTINGS_ITEMS_KEY = booleanPreferencesKey("hide_settings_items_enabled")
         private val CLIPBOARD_AUTO_CLEAR_SECONDS_KEY = intPreferencesKey("clipboard_auto_clear_seconds")
         private val SHOW_PASSWORDS_TAB_KEY = booleanPreferencesKey("show_passwords_tab")
         private val SHOW_VAULT_V2_TAB_KEY = booleanPreferencesKey("show_vault_v2_tab")
@@ -558,6 +560,7 @@ class SettingsManager(private val context: Context) {
             quickSetupCompleted = preferences[QUICK_SETUP_COMPLETED_KEY] ?: false,
             autoLockMinutes = preferences[AUTO_LOCK_MINUTES_KEY] ?: 5,
             screenshotProtectionEnabled = preferences[SCREENSHOT_PROTECTION_KEY] ?: true,
+            hideSettingsItemsEnabled = preferences[HIDE_SETTINGS_ITEMS_KEY] ?: false,
             clipboardAutoClearSeconds = preferences[CLIPBOARD_AUTO_CLEAR_SECONDS_KEY] ?: 0,
             dynamicColorEnabled = preferences[DYNAMIC_COLOR_ENABLED_KEY] ?: true,
             bottomNavVisibility = BottomNavVisibility(
@@ -838,6 +841,12 @@ class SettingsManager(private val context: Context) {
     suspend fun updateScreenshotProtectionEnabled(enabled: Boolean) {
         dataStore.edit { preferences ->
             preferences[SCREENSHOT_PROTECTION_KEY] = enabled
+        }
+    }
+
+    suspend fun updateHideSettingsItemsEnabled(enabled: Boolean) {
+        dataStore.edit { preferences ->
+            preferences[HIDE_SETTINGS_ITEMS_KEY] = enabled
         }
     }
 
@@ -1452,6 +1461,7 @@ class SettingsManager(private val context: Context) {
             passwordFieldSettingsVersion = 1,
             passwordContentEditorEnabled = settings.passwordContentEditorEnabled,
             separateUsernameAccountEnabled = settings.separateUsernameAccountEnabled,
+            hideSettingsItemsEnabled = settings.hideSettingsItemsEnabled,
             presetCustomFieldsJson = normalizedPresetCustomFieldsJson,
             passwordFieldVisibility = PageAdjustmentPasswordFieldVisibilitySnapshot(
                 securityVerification = settings.passwordFieldVisibility.securityVerification,
@@ -1637,6 +1647,7 @@ class SettingsManager(private val context: Context) {
                 snapshot.passwordDetailSecurityAnalysisEnabled
             preferences[STEAM_MINI_PROFILE_BACKGROUND_ENABLED_KEY] =
                 snapshot.steamMiniProfileBackgroundEnabled
+            preferences[HIDE_SETTINGS_ITEMS_KEY] = snapshot.hideSettingsItemsEnabled
             preferences[AUTOFILL_KEEP_UNLOCKED_KEY] = snapshot.autofillKeepUnlocked
             preferences[AUTOFILL_AUTH_REQUIRED_KEY] = snapshot.autofillAuthRequired
             preferences[ICON_CARDS_ENABLED_KEY] = snapshot.iconCardsEnabled

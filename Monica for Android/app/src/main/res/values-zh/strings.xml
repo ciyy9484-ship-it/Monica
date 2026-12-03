@@ -1477,6 +1477,9 @@
     <string name="color_scheme_description">为应用选择一个配色方案</string>
     <string name="default_color_scheme">默认</string>
     <string name="ocean_blue_scheme">海洋蓝</string>
+    <string name="passvault_blue_scheme">PassVault 蓝</string>
+    <string name="hide_settings_items">隐藏设置选项</string>
+    <string name="hide_settings_items_desc">隐藏设置页中较少使用的选项，界面更简洁</string>
     <string name="sunset_orange_scheme">日落橙</string>
     <string name="forest_green_scheme">森林绿</string>
     <string name="tech_purple_scheme">科技紫</string>

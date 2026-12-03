@@ -330,32 +330,37 @@ fun SettingsScreen(
     }
     val showMonicaPlusCard = !settings.isPlusActivated
     val showSecurityAnalysisCard = settingsSearchQuery.isBlank()
+    // 「隐藏设置选项」开启后仅保留：主密码锁定、同步备份、主题、配色、本开关、版本。
+    val hideSettingsItems = settings.hideSettingsItemsEnabled && settingsSearchQuery.isBlank()
     val showMasterPasswordLockingItem = true
-    val showScreenshotProtectionItem = true
-    val showPermissionManagementItem = true
+    val showScreenshotProtectionItem = !hideSettingsItems
+    val showPermissionManagementItem = !hideSettingsItems
     val showSecuritySection = true
     val showSyncBackupItem = true
-    val showAutofillItem = true
-    val showTrashItem = true
-    val showClearDataItem = true
+    val showAutofillItem = !hideSettingsItems
+    val showTrashItem = !hideSettingsItems
+    val showClearDataItem = !hideSettingsItems
     val showDataManagementSection = true
     val showThemeItem = true
     val showColorSchemeItem = true
-    val showInterfaceScaleItem = true
-    val showLanguageItem = true
-    val showBottomNavItem = true
-    val showExtensionsItem = true
-    val showPageCustomizationItem = true
+    val showInterfaceScaleItem = !hideSettingsItems
+    val showLanguageItem = !hideSettingsItems
+    val showBottomNavItem = !hideSettingsItems
+    val showExtensionsItem = !hideSettingsItems
+    val showPageCustomizationItem = !hideSettingsItems
     val showAppearanceSection = true
+    val showHideSettingsItemsItem = true
     val showVersionItem = true
-    val showUpdateCheckItem = true
-    val showPreviewFeaturesItem = true
-    val showDeveloperSettingsItem = true
-    val securityItemCount = 3
-    val dataManagementItemCount = 4
-    val appearanceItemCount = 7
-    val aboutItemCount = 3
-    val developerItemCount = 2
+    val showUpdateCheckItem = !hideSettingsItems
+    val showAutoCheckItem = !hideSettingsItems
+    val showPreviewFeaturesItem = !hideSettingsItems
+    val showDeveloperSettingsItem = !hideSettingsItems
+    val securityItemCount = listOf(showMasterPasswordLockingItem, showScreenshotProtectionItem, showPermissionManagementItem).count { it }
+    val dataManagementItemCount = listOf(showSyncBackupItem, showAutofillItem, showTrashItem, showClearDataItem).count { it }
+    val appearanceItemCount = listOf(showThemeItem, showColorSchemeItem, showInterfaceScaleItem, showLanguageItem,
+        showBottomNavItem, showExtensionsItem, showPageCustomizationItem, showHideSettingsItemsItem).count { it }
+    val aboutItemCount = listOf(showVersionItem, showUpdateCheckItem, showAutoCheckItem).count { it }
+    val developerItemCount = listOf(showPreviewFeaturesItem, showDeveloperSettingsItem).count { it }
     val density = LocalDensity.current
     val securityPullTriggerDistance = remember(density) {
         with(density) { SecurityAnalysisPullTriggerDistance.toPx() }
@@ -608,13 +613,34 @@ fun SettingsScreen(
                         )
                     }
 
+                    if (showHideSettingsItemsItem) {
+                        SettingsItemWithSwitch(
+                            icon = Icons.Default.VisibilityOff,
+                            setting = Setting.HIDE_SETTINGS_ITEMS,
+                            checked = settings.hideSettingsItemsEnabled,
+                            onCheckedChange = viewModel::updateHideSettingsItemsEnabled,
+                            sectionShape = settingsSectionItemShape(
+                                visibleSettingsIndex(
+                                    showThemeItem,
+                                    showColorSchemeItem,
+                                    showInterfaceScaleItem,
+                                    showLanguageItem,
+                                    showBottomNavItem,
+                                    showExtensionsItem,
+                                    showPageCustomizationItem
+                                ),
+                                appearanceItemCount
+                            )
+                        )
+                    }
+
                     if (showInterfaceScaleItem) {
                         InterfaceScaleSettingsItem(
                             scalePercent = settings.interfaceScalePercent,
                             displayPercent = settings.interfaceScaleDisplayPercent,
                             onClick = { showInterfaceScaleSheet = true },
                             sectionShape = settingsSectionItemShape(
-                                visibleSettingsIndex(showThemeItem, showColorSchemeItem),
+                                visibleSettingsIndex(showThemeItem, showColorSchemeItem, showHideSettingsItemsItem),
                                 appearanceItemCount
                             )
                         )
@@ -630,6 +656,7 @@ fun SettingsScreen(
                                 visibleSettingsIndex(
                                     showThemeItem,
                                     showColorSchemeItem,
+                                    showHideSettingsItemsItem,
                                     showInterfaceScaleItem
                                 ),
                                 appearanceItemCount
@@ -647,6 +674,7 @@ fun SettingsScreen(
                                 visibleSettingsIndex(
                                     showThemeItem,
                                     showColorSchemeItem,
+                                    showHideSettingsItemsItem,
                                     showInterfaceScaleItem,
                                     showLanguageItem
                                 ),
@@ -665,6 +693,7 @@ fun SettingsScreen(
                                 visibleSettingsIndex(
                                     showThemeItem,
                                     showColorSchemeItem,
+                                    showHideSettingsItemsItem,
                                     showInterfaceScaleItem,
                                     showLanguageItem,
                                     showBottomNavItem
@@ -683,6 +712,7 @@ fun SettingsScreen(
                                 visibleSettingsIndex(
                                     showThemeItem,
                                     showColorSchemeItem,
+                                    showHideSettingsItemsItem,
                                     showInterfaceScaleItem,
                                     showLanguageItem,
                                     showBottomNavItem,
@@ -737,14 +767,19 @@ fun SettingsScreen(
                             )
                         )
                     }
-                    SettingsItemWithSwitch(
-                        icon = Icons.Default.Update,
-                        setting = Setting.UPDATE_AUTO_CHECK,
-                        checked = updateState.preferences.autoCheckEnabled,
-                        enabled = updateState.loaded,
-                        onCheckedChange = { updateController?.setAutoCheckEnabled(it) },
-                        sectionShape = settingsSectionItemShape(2, aboutItemCount),
-                    )
+                    if (showAutoCheckItem) {
+                        SettingsItemWithSwitch(
+                            icon = Icons.Default.Update,
+                            setting = Setting.UPDATE_AUTO_CHECK,
+                            checked = updateState.preferences.autoCheckEnabled,
+                            enabled = updateState.loaded,
+                            onCheckedChange = { updateController?.setAutoCheckEnabled(it) },
+                            sectionShape = settingsSectionItemShape(
+                                visibleSettingsIndex(showVersionItem, showUpdateCheckItem),
+                                aboutItemCount,
+                            ),
+                        )
+                    }
                 }
             }
             
