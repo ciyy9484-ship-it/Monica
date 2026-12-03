@@ -986,6 +986,33 @@ class PasswordViewModel internal constructor(
                     }
             }
         }
+
+        // Importing a KDBX file only registers the database; entry projection used to
+        // run only when entering its group view or on manual refresh, so a freshly
+        // imported vault stayed empty in aggregate lists. Watch the database table and
+        // project any database we have not seen yet; already-projected databases are
+        // skipped by the revision check inside syncKeePassDatabase.
+        localKeePassDatabaseDao?.let { dao ->
+            viewModelScope.launch {
+                val knownDatabaseIds = mutableSetOf<Long>()
+                dao.getAllDatabases().collect { databases ->
+                    val newIds = databases.map { it.id }.filter { it !in knownDatabaseIds }
+                    databases.forEach { knownDatabaseIds += it.id }
+                    newIds.forEach { databaseId ->
+                        Log.i("PasswordViewModel", "KeePass database $databaseId detected; ensuring entry projection")
+                        runCatching {
+                            syncKeePassDatabase(databaseId, forceRefresh = false, bypassThrottle = true)
+                        }.onFailure { error ->
+                            Log.w(
+                                "PasswordViewModel",
+                                "Auto projection after KeePass database discovery failed for id=$databaseId",
+                                error
+                            )
+                        }
+                    }
+                }
+            }
+        }
     }
 
     // Lightweight archive stream for Vault V2. Password contents stay out of list state.

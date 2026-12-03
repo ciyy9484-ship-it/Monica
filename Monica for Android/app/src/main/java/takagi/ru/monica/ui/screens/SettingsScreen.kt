@@ -354,8 +354,9 @@ fun SettingsScreen(
     val showVersionItem = true
     val showUpdateCheckItem = !hideSettingsItems
     val showAutoCheckItem = !hideSettingsItems
-    val showPreviewFeaturesItem = !hideSettingsItems
-    val showDeveloperSettingsItem = !hideSettingsItems
+    // 开发者设置/预览功能不参与隐藏（调试与排障需要随时可达）
+    val showPreviewFeaturesItem = true
+    val showDeveloperSettingsItem = true
     val securityItemCount = listOf(showMasterPasswordLockingItem, showScreenshotProtectionItem, showPermissionManagementItem).count { it }
     val dataManagementItemCount = listOf(showSyncBackupItem, showAutofillItem, showTrashItem, showClearDataItem).count { it }
     val appearanceItemCount = listOf(showThemeItem, showColorSchemeItem, showInterfaceScaleItem, showLanguageItem,
