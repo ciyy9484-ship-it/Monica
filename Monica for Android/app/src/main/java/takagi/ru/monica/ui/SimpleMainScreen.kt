@@ -2117,6 +2117,8 @@ fun SimpleMainScreen(
                         categories = pvCategories,
                         onOpenPasswordDetail = onNavigateToPasswordDetail,
                         onAddPassword = { onNavigateToAddPassword(null) },
+                        iconCardsEnabled = appSettings.iconCardsEnabled && appSettings.passwordPageIconEnabled,
+                        unmatchedIconHandlingStrategy = appSettings.unmatchedIconHandlingStrategy,
                     )
                 }
                 BottomNavItem.Authenticator -> {

@@ -1,5 +1,6 @@
 package takagi.ru.monica.ui.passvaultstyle
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -15,6 +16,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
@@ -29,6 +31,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -37,6 +40,7 @@ import androidx.compose.ui.unit.sp
 import takagi.ru.monica.data.Category
 import takagi.ru.monica.data.LocalKeePassDatabase
 import takagi.ru.monica.data.PasswordEntry
+import takagi.ru.monica.data.primaryLinkedAppPackageName
 import takagi.ru.monica.keepass.KeePassPasswordNativeScope
 import takagi.ru.monica.util.TotpDataResolver
 import takagi.ru.monica.util.TotpGenerator
@@ -73,6 +77,9 @@ fun PassVaultStyleHome(
     categories: List<Category>,
     onOpenPasswordDetail: (Long) -> Unit,
     onAddPassword: () -> Unit,
+    iconCardsEnabled: Boolean = true,
+    unmatchedIconHandlingStrategy: takagi.ru.monica.data.UnmatchedIconHandlingStrategy =
+        takagi.ru.monica.data.UnmatchedIconHandlingStrategy.DEFAULT_ICON,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -203,6 +210,8 @@ fun PassVaultStyleHome(
                                 entries = filtered,
                                 listState = listState,
                                 twoFactorMode = twoFactorMode,
+                                iconCardsEnabled = iconCardsEnabled,
+                                unmatchedIconHandlingStrategy = unmatchedIconHandlingStrategy,
                                 onClick = { entry ->
                                     if (twoFactorMode) {
                                         copyPvTotpCode(context, entry)
@@ -387,6 +396,8 @@ private fun PvAccountList(
     entries: List<PasswordEntry>,
     listState: LazyListState,
     twoFactorMode: Boolean,
+    iconCardsEnabled: Boolean,
+    unmatchedIconHandlingStrategy: takagi.ru.monica.data.UnmatchedIconHandlingStrategy,
     onClick: (PasswordEntry) -> Unit,
     onLongClick: (PasswordEntry) -> Unit,
     onToggleFavorite: (Long, Boolean) -> Unit,
@@ -400,6 +411,8 @@ private fun PvAccountList(
             PvAccountRow(
                 entry = entry,
                 twoFactorMode = twoFactorMode,
+                iconCardsEnabled = iconCardsEnabled,
+                unmatchedIconHandlingStrategy = unmatchedIconHandlingStrategy,
                 onClick = { onClick(entry) },
                 onLongClick = { onLongClick(entry) },
                 onToggleFavorite = onToggleFavorite,
@@ -413,6 +426,8 @@ private fun PvAccountList(
 private fun PvAccountRow(
     entry: PasswordEntry,
     twoFactorMode: Boolean,
+    iconCardsEnabled: Boolean,
+    unmatchedIconHandlingStrategy: takagi.ru.monica.data.UnmatchedIconHandlingStrategy,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     onToggleFavorite: (Long, Boolean) -> Unit,
@@ -442,7 +457,11 @@ private fun PvAccountRow(
             .combinedClickable(onClick = onClick, onLongClick = onLongClick)
             .padding(vertical = 9.dp, horizontal = 8.dp),
     ) {
-        PvSiteBadge(entry = entry)
+        PvEntryIcon(
+            entry = entry,
+            iconCardsEnabled = iconCardsEnabled,
+            unmatchedIconHandlingStrategy = unmatchedIconHandlingStrategy,
+        )
         Column(
             Modifier
                 .weight(1f)
@@ -509,6 +528,112 @@ private fun PvSiteBadge(entry: PasswordEntry) {
             fontSize = 17.sp,
             fontWeight = FontWeight.Bold,
         )
+    }
+}
+
+/**
+ * 账号本子行首图标：与原生密码卡片相同的解析链（KeePass 自定义图标 / simple-icons /
+ * 上传图标 / emoji / 应用图标 / favicon 自动匹配），解析不出时回退到 PassVault 式
+ * 蓝色首字母色块。
+ */
+@Composable
+private fun PvEntryIcon(
+    entry: PasswordEntry,
+    iconCardsEnabled: Boolean,
+    unmatchedIconHandlingStrategy: takagi.ru.monica.data.UnmatchedIconHandlingStrategy,
+) {
+    if (!iconCardsEnabled) {
+        PvSiteBadge(entry = entry)
+        return
+    }
+    val keePassIcon = takagi.ru.monica.ui.icons.rememberKeePassCustomIcon(
+        entry.keepassDatabaseId, entry.keepassEntryUuid,
+        enabled = entry.customIconType == takagi.ru.monica.ui.icons.PASSWORD_ICON_TYPE_NONE
+    )
+    val simpleIcon = if (entry.customIconType == takagi.ru.monica.ui.icons.PASSWORD_ICON_TYPE_SIMPLE) {
+        takagi.ru.monica.ui.icons.rememberSimpleIconBitmap(
+            slug = entry.customIconValue,
+            tintColor = MaterialTheme.colorScheme.primary,
+            enabled = true
+        )
+    } else null
+    val uploadedIcon = if (entry.customIconType == takagi.ru.monica.ui.icons.PASSWORD_ICON_TYPE_UPLOADED) {
+        takagi.ru.monica.ui.icons.rememberUploadedPasswordIcon(entry.customIconValue)
+    } else null
+    val emojiIcon = entry.customIconValue.takeIf { entry.customIconType == takagi.ru.monica.ui.icons.PASSWORD_ICON_TYPE_EMOJI }
+    val hasResolvedCustomIcon = simpleIcon != null || uploadedIcon != null || emojiIcon != null || keePassIcon != null
+    val primaryAppPackageName = if (hasResolvedCustomIcon) "" else entry.primaryLinkedAppPackageName()
+    val appIcon = if (
+        !hasResolvedCustomIcon &&
+        primaryAppPackageName.isNotBlank() &&
+        !takagi.ru.monica.autofill_ng.ui.isWebAddress(entry.website)
+    ) {
+        takagi.ru.monica.autofill_ng.ui.rememberAppIcon(primaryAppPackageName)
+    } else null
+    val autoMatchedSimpleIcon = takagi.ru.monica.ui.icons.rememberAutoMatchedSimpleIcon(
+        website = entry.website,
+        title = entry.title,
+        appPackageName = primaryAppPackageName,
+        tintColor = MaterialTheme.colorScheme.primary,
+        enabled = !hasResolvedCustomIcon &&
+            entry.customIconType == takagi.ru.monica.ui.icons.PASSWORD_ICON_TYPE_NONE
+    )
+    val favicon = if (!hasResolvedCustomIcon && entry.website.isNotBlank()) {
+        takagi.ru.monica.autofill_ng.ui.rememberFavicon(
+            url = entry.website,
+            enabled = autoMatchedSimpleIcon.resolved && autoMatchedSimpleIcon.slug == null
+        )
+    } else null
+
+    if (emojiIcon != null) {
+        takagi.ru.monica.ui.icons.EmojiIconText(emoji = emojiIcon, size = 40.dp)
+    } else if (simpleIcon != null) {
+        Image(
+            bitmap = simpleIcon,
+            contentDescription = null,
+            contentScale = ContentScale.Fit,
+            modifier = Modifier.size(40.dp).padding(2.dp)
+        )
+    } else if (uploadedIcon != null) {
+        Image(
+            bitmap = uploadedIcon,
+            contentDescription = null,
+            contentScale = ContentScale.Fit,
+            modifier = Modifier.size(40.dp).padding(2.dp)
+        )
+    } else if (keePassIcon != null) {
+        takagi.ru.monica.ui.icons.KeePassCustomIconImage(keePassIcon, Modifier.size(40.dp).padding(2.dp))
+    } else if (autoMatchedSimpleIcon.bitmap != null) {
+        Image(
+            bitmap = autoMatchedSimpleIcon.bitmap,
+            contentDescription = null,
+            contentScale = ContentScale.Fit,
+            modifier = Modifier.size(40.dp).padding(2.dp)
+        )
+    } else if (favicon != null) {
+        Image(
+            bitmap = favicon,
+            contentDescription = null,
+            contentScale = ContentScale.Fit,
+            modifier = Modifier.size(40.dp).padding(2.dp)
+        )
+    } else if (appIcon != null) {
+        Image(
+            bitmap = appIcon,
+            contentDescription = null,
+            contentScale = ContentScale.Fit,
+            modifier = Modifier.size(40.dp).padding(2.dp)
+        )
+    } else if (takagi.ru.monica.ui.icons.shouldShowFallbackSlot(unmatchedIconHandlingStrategy)) {
+        takagi.ru.monica.ui.icons.UnmatchedIconFallback(
+            strategy = unmatchedIconHandlingStrategy,
+            primaryText = entry.website,
+            secondaryText = entry.title,
+            defaultIcon = Icons.Default.Key,
+            iconSize = 40.dp
+        )
+    } else {
+        PvSiteBadge(entry = entry)
     }
 }
 

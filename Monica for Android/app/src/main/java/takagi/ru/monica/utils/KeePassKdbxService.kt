@@ -460,8 +460,8 @@ internal fun extractKeePassCustomFieldsForPasswordEntry(
     fields: List<KeePassRawStringField>,
     preserveOpaqueMetadata: Boolean = false
 ): List<KeePassCustomFieldData> {
-    return fields
-        .asSequence()
+    val result = mutableListOf<KeePassCustomFieldData>()
+    fields.asSequence()
         .filter { field ->
             val normalizedKey = field.key.trim()
             normalizedKey.isNotBlank() &&
@@ -469,16 +469,43 @@ internal fun extractKeePassCustomFieldsForPasswordEntry(
                     (preserveOpaqueMetadata && (normalizedKey.startsWith("Monica") ||
                         KeePassFieldRegistry.roleOf(normalizedKey) == takagi.ru.monica.keepass.KeePassFieldRole.KEEPASS_PASSKEY)))
         }
-        .mapIndexed { index, field ->
-            KeePassCustomFieldData(
-                title = field.key,
+        .forEach { field ->
+            val key = field.key.trim()
+            // PassVault 元数据字段不进自定义字段列表；PV_Data 里用户手加的
+            // 自定义键值对展开导入（跳过 PassVault 内部键 _pv* 与 isMarkdown）。
+            if (key in passvaultMetadataFieldNames) {
+                if (key == FIELD_PASSVAULT_DATA) {
+                    runCatching {
+                        kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
+                            .decodeFromString<Map<String, String>>(field.value)
+                    }.getOrDefault(emptyMap()).forEach { (name, value) ->
+                        if (name.isBlank() || value.isBlank()) return@forEach
+                        if (name.startsWith("_pv") || name == "isMarkdown") return@forEach
+                        if (isReservedKeePassPasswordFieldName(name)) return@forEach
+                        result += KeePassCustomFieldData(
+                            title = name,
+                            value = value,
+                            isProtected = false,
+                            sortOrder = result.size
+                        )
+                    }
+                }
+                return@forEach
+            }
+            result += KeePassCustomFieldData(
+                title = key,
                 value = field.value,
                 isProtected = field.isProtected,
-                sortOrder = index
+                sortOrder = result.size
             )
         }
-        .toList()
+    return result
 }
+
+private val passvaultMetadataFieldNames = setOf(
+    "PV_Id", "PV_Type", "PV_Favorite", "PV_CreatedAt", "PV_UpdatedAt",
+    "PV_Deleted", "PV_OtpSource", FIELD_PASSVAULT_DATA
+)
 
 private fun isReservedKeePassPasswordFieldName(key: String): Boolean {
     val normalized = key.trim()
