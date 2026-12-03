@@ -153,6 +153,12 @@ class SettingsViewModel(
         }
     }
 
+    fun updatePassvaultStyleHomeEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            settingsManager.updatePassvaultStyleHomeEnabled(enabled)
+        }
+    }
+
     fun updateClipboardAutoClearSeconds(seconds: Int) {
         viewModelScope.launch {
             settingsManager.updateClipboardAutoClearSeconds(seconds)

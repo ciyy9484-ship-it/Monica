@@ -540,6 +540,7 @@ data class AppSettings(
     val autoLockMinutes: Int = 5, // Auto lock after X minutes of inactivity
     val screenshotProtectionEnabled: Boolean = false, // Prevent screenshots by default
     val hideSettingsItemsEnabled: Boolean = false, // 隐藏设置页中的选项（仅保留入口开关，避免误触/隐私需求）
+    val passvaultStyleHomeEnabled: Boolean = false, // 密码页使用 PassVault 风格（账号本子式布局）
     val clipboardAutoClearSeconds: Int = 0, // 复制账号/密码后自动清除剪切板，0=关闭
     val dynamicColorEnabled: Boolean = true, // 动态颜色默认开启
     val quickSetupCompleted: Boolean = false, // 首次快速初始化是否已完成/跳过

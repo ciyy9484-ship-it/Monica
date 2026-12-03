@@ -2109,6 +2109,17 @@ fun SimpleMainScreen(
                     RenderVaultV2Tab()
                 }
                 BottomNavItem.Passwords -> {
+                    if (appSettings.passvaultStyleHomeEnabled) {
+                        val pvCategories by passwordViewModel.categories.collectAsState()
+                        takagi.ru.monica.ui.passvaultstyle.PassVaultStyleHome(
+                            passwordViewModel = passwordViewModel,
+                            categories = pvCategories,
+                            onOpenPasswordDetail = onNavigateToPasswordDetail,
+                            onAddPassword = { onNavigateToAddPassword(null) },
+                            onOpenSettings = onNavigateToStandaloneSettings,
+                            onOpenGenerator = { /* 由弹层内部处理 */ },
+                        )
+                    } else {
                     PasswordTabPane(
                     onCreateApiToken = onCreateApiToken,
                     onOpenApiTokens = onOpenApiTokens,
@@ -2189,6 +2200,7 @@ fun SimpleMainScreen(
                         showStandaloneSettingsEntry = shouldHideBottomNavigation,
                         onOpenStandaloneSettings = onNavigateToStandaloneSettings
                     )
+                    }
                 }
                 BottomNavItem.Authenticator -> {
                     AuthenticatorTabPane(
