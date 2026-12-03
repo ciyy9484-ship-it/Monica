@@ -40,6 +40,12 @@ internal object KeePassCompatibilityFieldNames {
     const val FIELD_MONICA_SSH_COMMENT = "MonicaSshComment"
     const val FIELD_MONICA_SSH_FORMAT = "MonicaSshFormat"
     const val FIELD_KEEPASS_XC_TEMPLATE = "_etm_template"
+    // === PassVault (账号本子) 只读互通字段 ===
+    // PassVault 导出的 KDBX 用这些字段标记条目类型与删除状态。Monica 只读不改写
+    // （Monica 自有条目仍走上方 Monica* 字段），当前支持 PV_Type=note → 笔记投影。
+    const val FIELD_PASSVAULT_ITEM_TYPE = "PV_Type"
+    const val FIELD_PASSVAULT_DELETED = "PV_Deleted"
+    const val FIELD_PASSVAULT_DATA = "PV_Data"
     // === WIFI 条目互通字段 ===
     // `SSID` 是 keepass2android 官方 WLan 模板的 `TemplateField_WLan_SSID`，
     // 同时也是 KeeWeb/KeePassXC 社区常见命名；把它作为"标准字段"写入以保证

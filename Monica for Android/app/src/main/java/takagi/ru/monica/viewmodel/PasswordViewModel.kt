@@ -1837,7 +1837,7 @@ class PasswordViewModel internal constructor(
             }
             repeat(2) {
                 val snapshot = bridge
-                    .loadLegacyWorkspace(databaseId, allowedSecureItemTypes = setOf(ItemType.TOTP))
+                    .loadLegacyWorkspace(databaseId, allowedSecureItemTypes = setOf(ItemType.TOTP, ItemType.NOTE))
                     .getOrNull()
                     ?: run {
                         SyncDiagnostics.skipped(taskId, target, trigger, "workspace_unavailable", startedAt)
@@ -1918,6 +1918,7 @@ class PasswordViewModel internal constructor(
             }
             if (refreshTotp) {
                 syncKeePassTotpEntries(databaseId, snapshot.secureItems)
+                syncKeePassNoteEntries(databaseId, snapshot.secureItems)
                 kinds += takagi.ru.monica.keepass.KeePassProjectionKind.TOTP
             }
             bridge.markLegacyProjectionIndexed(databaseId, revision, kinds)
@@ -2247,6 +2248,71 @@ class PasswordViewModel internal constructor(
     private fun SecureItem.matchesKeePassSecureItemImport(imported: SecureItem): Boolean {
         return copy(itemData = "") == imported.copy(itemData = "") &&
             decryptStoredSensitiveValue(itemData) == decryptStoredSensitiveValue(imported.itemData)
+    }
+
+    /**
+     * KeePass/PassVault → Monica 笔记投影。PassVault 导出的 KDBX 里 PV_Type=note
+     * 的条目会被 KeePassKdbxService 转成 NOTE 类型的 SecureItem；这里按
+     * entryUuid / sourceMonicaId 匹配后 upsert，语义与 TOTP 投影一致。
+     */
+    private suspend fun syncKeePassNoteEntries(
+        databaseId: Long,
+        snapshots: List<KeePassSecureItemData>? = null
+    ) {
+        val secureRepo = secureItemRepository ?: return
+
+        val resolvedSnapshots = snapshots ?: keepassBridge
+            ?.readLegacySecureItems(databaseId, setOf(ItemType.NOTE))
+            ?.getOrThrow()
+            ?: return
+
+        val existingNotes = secureRepo.getItemsByType(ItemType.NOTE).first()
+        val claimedProjectionIds = mutableSetOf<Long>()
+        resolvedSnapshots.forEach { snapshot ->
+            val incoming = snapshot.item
+            val existingByUuid = incoming.keepassEntryUuid
+                ?.takeIf { it.isNotBlank() }
+                ?.let { entryUuid -> secureRepo.getItemByKeePassUuid(databaseId, entryUuid) }
+            val existingBySource = snapshot.sourceMonicaId
+                ?.takeIf { it > 0 }
+                ?.let { sourceId -> secureRepo.getItemById(sourceId) }
+                ?.takeIf { it.itemType == ItemType.NOTE }
+            val existing = existingByUuid
+                ?.takeIf {
+                    it.id !in claimedProjectionIds && it.itemType == ItemType.NOTE &&
+                        it.keepassDatabaseId == databaseId
+                }
+                ?: existingBySource
+                    ?.takeIf {
+                        it.id !in claimedProjectionIds && it.itemType == ItemType.NOTE &&
+                            it.keepassDatabaseId == databaseId
+                    }
+            existing?.let { claimedProjectionIds += it.id }
+
+            if (existing == null) {
+                secureRepo.insertItem(incoming)
+            } else {
+                val isInRecycleBin = snapshot.isInRecycleBin
+                val updated = existing.copy(
+                    title = incoming.title,
+                    notes = incoming.notes,
+                    itemData = incoming.itemData,
+                    isFavorite = incoming.isFavorite,
+                    imagePaths = incoming.imagePaths,
+                    keepassDatabaseId = incoming.keepassDatabaseId,
+                    keepassGroupPath = incoming.keepassGroupPath,
+                    keepassEntryUuid = incoming.keepassEntryUuid,
+                    keepassGroupUuid = incoming.keepassGroupUuid,
+                    isDeleted = isInRecycleBin,
+                    deletedAt = if (isInRecycleBin) (existing.deletedAt ?: Date()) else null,
+                    createdAt = incoming.createdAt.takeIf { it.time > 0 } ?: existing.createdAt,
+                    updatedAt = incoming.updatedAt.takeIf { it.time > 0 } ?: existing.updatedAt
+                )
+                if (!existing.matchesKeePassSecureItemImport(updated)) {
+                    secureRepo.updateItem(updated)
+                }
+            }
+        }
     }
 
     private fun normalizeIncomingKeePassPassword(raw: String): String {

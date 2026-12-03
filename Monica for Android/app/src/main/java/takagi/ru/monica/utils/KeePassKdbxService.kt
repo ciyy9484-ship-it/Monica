@@ -9,6 +9,9 @@ import takagi.ru.monica.keepass.KeePassCompatibilityFieldNames.FIELD_MONICA_LOCA
 import takagi.ru.monica.keepass.KeePassCompatibilityFieldNames.FIELD_MONICA_CONFLICT_COPY
 import takagi.ru.monica.keepass.KeePassCompatibilityFieldNames.FIELD_MONICA_ITEM_ID
 import takagi.ru.monica.keepass.KeePassCompatibilityFieldNames.FIELD_MONICA_TOTP_DATA
+import takagi.ru.monica.keepass.KeePassCompatibilityFieldNames.FIELD_PASSVAULT_ITEM_TYPE
+import takagi.ru.monica.keepass.KeePassCompatibilityFieldNames.FIELD_PASSVAULT_DELETED
+import takagi.ru.monica.keepass.KeePassCompatibilityFieldNames.FIELD_PASSVAULT_DATA
 import takagi.ru.monica.keepass.KeePassCompatibilityFieldNames.FIELD_MONICA_ITEM_TYPE
 import takagi.ru.monica.keepass.KeePassCompatibilityFieldNames.FIELD_MONICA_ITEM_DATA
 import takagi.ru.monica.keepass.KeePassCompatibilityFieldNames.FIELD_MONICA_ITEM_NOTES
@@ -434,6 +437,8 @@ data class KeePassRemoteSyncResult(
 
 private enum class KeePassPasswordSkipReason {
     MONICA_SECURE_ITEM,
+    PASSVAULT_NOTE,
+    PASSVAULT_DELETED,
     PURE_PASSKEY,
     TEMPLATE,
     EMPTY
@@ -5977,6 +5982,31 @@ class KeePassKdbxService(
                 notes = notes
             )
         }
+        // PassVault 条目：笔记已转 NOTE 投影、已删除条目不再进密码列表，
+        // 否则会出现空密码副本或已删内容。
+        val passvaultType = getFieldValue(entry, FIELD_PASSVAULT_ITEM_TYPE, resolutionContext).trim()
+        if (passvaultType.equals("note", ignoreCase = true)) {
+            return result(
+                skipReason = KeePassPasswordSkipReason.PASSVAULT_NOTE,
+                hasPasskeyFields = hasPasskeyFields,
+                title = title,
+                username = username,
+                password = password,
+                url = url,
+                notes = notes
+            )
+        }
+        if (getFieldValue(entry, FIELD_PASSVAULT_DELETED, resolutionContext) == "1") {
+            return result(
+                skipReason = KeePassPasswordSkipReason.PASSVAULT_DELETED,
+                hasPasskeyFields = hasPasskeyFields,
+                title = title,
+                username = username,
+                password = password,
+                url = url,
+                notes = notes
+            )
+        }
         if (
             hasPasskeyFields &&
             entryToPasskey(entry, -1L, groupPath, groupUuid, resolutionContext) != null &&
@@ -6358,13 +6388,47 @@ class KeePassKdbxService(
         resolutionContext: KeePassEntryResolutionContext?
     ): KeePassSecureItemPayload? {
         val type = getFieldValue(entry, FIELD_MONICA_ITEM_TYPE, resolutionContext)
-        if (type.isBlank()) return null
-        return KeePassSecureItemPayload.resolve(
-            typeName = type,
-            raw = getFieldValue(entry, FIELD_MONICA_ITEM_DATA, resolutionContext),
-            standardTotp = if (type.trim().equals("TOTP", true)) parseStandardTotpFromEntry(entry, resolutionContext) else null,
-            rebuild = { buildStructuredSecureItemDataFromEntry(it, entry, resolutionContext) }
-        )
+        if (type.isNotBlank()) {
+            return KeePassSecureItemPayload.resolve(
+                typeName = type,
+                raw = getFieldValue(entry, FIELD_MONICA_ITEM_DATA, resolutionContext),
+                standardTotp = if (type.trim().equals("TOTP", true)) parseStandardTotpFromEntry(entry, resolutionContext) else null,
+                rebuild = { buildStructuredSecureItemDataFromEntry(it, entry, resolutionContext) }
+            )
+        }
+        // PassVault（账号本子）导出的 KDBX：笔记条目带 PV_Type=note，正文在标准
+        // Notes 字段。识别为 Monica 笔记投影，否则会被当作空密码条目。
+        val passvaultType = getFieldValue(entry, FIELD_PASSVAULT_ITEM_TYPE, resolutionContext).trim()
+        if (passvaultType.equals("note", ignoreCase = true)) {
+            return buildPassVaultNotePayload(entry, resolutionContext)
+        }
+        return null
+    }
+
+    /**
+     * PassVault 笔记条目 → Monica NOTE 投影。正文取标准 Notes 字段，isMarkdown
+     * 优先读 PV_Data JSON（PassVault 解码侧无条件写 "1"，缺失时同样按 Markdown）。
+     * PV_Deleted=1 的条目是 PassVault 侧已删除内容，直接忽略。
+     */
+    private fun buildPassVaultNotePayload(
+        entry: Entry,
+        resolutionContext: KeePassEntryResolutionContext?
+    ): KeePassSecureItemPayload? {
+        if (getFieldValue(entry, FIELD_PASSVAULT_DELETED, resolutionContext) == "1") return null
+        val content = getStandardNotes(entry, resolutionContext)
+        if (content.isBlank()) return null
+        val isMarkdown = runCatching {
+            val extra = getFieldValue(entry, FIELD_PASSVAULT_DATA, resolutionContext)
+            val parsed = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
+                .decodeFromString<Map<String, String>>(extra)
+            parsed["isMarkdown"]?.toBooleanStrictOrNull() ?: true
+        }.getOrDefault(true)
+        val itemData = takagi.ru.monica.notes.domain.NoteContentCodec.encode(
+            content = content,
+            tags = entry.tags.map { it }.filter { it.isNotBlank() }.distinct(),
+            isMarkdown = isMarkdown
+        ).first
+        return KeePassSecureItemPayload(ItemType.NOTE, itemData)
     }
 
     private fun entryToPasskey(
