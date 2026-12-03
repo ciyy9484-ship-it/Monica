@@ -350,7 +350,6 @@ fun SettingsScreen(
     val showPageCustomizationItem = !hideSettingsItems
     val showAppearanceSection = true
     val showHideSettingsItemsItem = true
-    val showPassvaultStyleHomeItem = true
     val showVersionItem = true
     val showUpdateCheckItem = !hideSettingsItems
     val showAutoCheckItem = !hideSettingsItems
@@ -360,8 +359,7 @@ fun SettingsScreen(
     val securityItemCount = listOf(showMasterPasswordLockingItem, showScreenshotProtectionItem, showPermissionManagementItem).count { it }
     val dataManagementItemCount = listOf(showSyncBackupItem, showAutofillItem, showTrashItem, showClearDataItem).count { it }
     val appearanceItemCount = listOf(showThemeItem, showColorSchemeItem, showInterfaceScaleItem, showLanguageItem,
-        showBottomNavItem, showExtensionsItem, showPageCustomizationItem, showHideSettingsItemsItem,
-        showPassvaultStyleHomeItem).count { it }
+        showBottomNavItem, showExtensionsItem, showPageCustomizationItem, showHideSettingsItemsItem).count { it }
     val aboutItemCount = listOf(showVersionItem, showUpdateCheckItem, showAutoCheckItem).count { it }
     val developerItemCount = listOf(showPreviewFeaturesItem, showDeveloperSettingsItem).count { it }
     val density = LocalDensity.current
@@ -631,28 +629,6 @@ fun SettingsScreen(
                                     showBottomNavItem,
                                     showExtensionsItem,
                                     showPageCustomizationItem
-                                ),
-                                appearanceItemCount
-                            )
-                        )
-                    }
-
-                    if (showPassvaultStyleHomeItem) {
-                        SettingsItemWithSwitch(
-                            icon = Icons.Default.Home,
-                            setting = Setting.PASSVAULT_STYLE_HOME,
-                            checked = settings.passvaultStyleHomeEnabled,
-                            onCheckedChange = viewModel::updatePassvaultStyleHomeEnabled,
-                            sectionShape = settingsSectionItemShape(
-                                visibleSettingsIndex(
-                                    showThemeItem,
-                                    showColorSchemeItem,
-                                    showInterfaceScaleItem,
-                                    showLanguageItem,
-                                    showBottomNavItem,
-                                    showExtensionsItem,
-                                    showPageCustomizationItem,
-                                    showHideSettingsItemsItem
                                 ),
                                 appearanceItemCount
                             )

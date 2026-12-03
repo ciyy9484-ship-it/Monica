@@ -1479,8 +1479,6 @@
     <string name="ocean_blue_scheme">海洋蓝</string>
     <string name="passvault_blue_scheme">PassVault 蓝</string>
     <string name="hide_settings_items">隐藏设置选项</string>
-    <string name="passvault_style_home">PassVault 风格主页</string>
-    <string name="passvault_style_home_desc">账号本子式布局：左侧分类栏、扁平列表、A-Z 索引、绿色动态码</string>
     <string name="hide_settings_items_desc">隐藏设置页中较少使用的选项，界面更简洁</string>
     <string name="sunset_orange_scheme">日落橙</string>
     <string name="forest_green_scheme">森林绿</string>

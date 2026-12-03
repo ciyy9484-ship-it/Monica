@@ -2109,98 +2109,15 @@ fun SimpleMainScreen(
                     RenderVaultV2Tab()
                 }
                 BottomNavItem.Passwords -> {
-                    if (appSettings.passvaultStyleHomeEnabled) {
-                        val pvCategories by passwordViewModel.categories.collectAsState()
-                        takagi.ru.monica.ui.passvaultstyle.PassVaultStyleHome(
-                            passwordViewModel = passwordViewModel,
-                            categories = pvCategories,
-                            onOpenPasswordDetail = onNavigateToPasswordDetail,
-                            onAddPassword = { onNavigateToAddPassword(null) },
-                            onOpenSettings = onNavigateToStandaloneSettings,
-                            onOpenGenerator = { /* 由弹层内部处理 */ },
-                        )
-                    } else {
-                    PasswordTabPane(
-                    onCreateApiToken = onCreateApiToken,
-                    onOpenApiTokens = onOpenApiTokens,
-                        isCompactWidth = isCompactWidth,
-                        wideListPaneWidth = wideListPaneWidth,
+                    val pvCategories by passwordViewModel.categories.collectAsState()
+                    takagi.ru.monica.ui.passvaultstyle.PassVaultStyleHome(
                         passwordViewModel = passwordViewModel,
-                        settingsViewModel = settingsViewModel,
-                        securityManager = securityManager,
-                        keepassDatabases = keepassDatabases,
-							mdbxDatabases = mdbxDatabases,
-                        bitwardenVaults = bitwardenVaults,
                         localKeePassViewModel = localKeePassViewModel,
-                        mdbxViewModel = mdbxViewModel,
-                        groupMode = passwordGroupMode,
-                        stackCardMode = stackCardMode,
-                        visibleContentTypes = passwordPageVisibleContentTypes,
-                        selectedContentTypes = passwordPageSelectedContentTypes,
-                        onToggleContentType = { type ->
-                            passwordPageSelectedContentTypes = togglePasswordPageContentType(
-                                currentTypes = passwordPageSelectedContentTypes,
-                                toggledType = type,
-                                visibleTypes = passwordPageVisibleContentTypes
-                            )
-                        },
-                        onPasswordOpen = handlePasswordDetailOpen,
-                        onNavigateToAddTotp = onNavigateToAddTotp,
-                        onNavigateToBankCardDetail = onNavigateToBankCardDetail,
-                        onNavigateToDocumentDetail = onNavigateToDocumentDetail,
-                        onNavigateToBillingAddressDetail = handleBillingAddressOpen,
-                        onNavigateToAddNote = handleNoteOpen,
-                        onNavigateToNoteDetail = onNavigateToNoteDetail,
-                        onNavigateToPasskeyDetail = onNavigateToPasskeyDetail,
-                        onOpenMdbxCommitHistory = onNavigateToMdbxCommitHistory,
-                        onOpenTrashPage = openTrashPage,
-                        onOpenCommonAccountTemplatesPage = onNavigateToCommonAccountTemplates,
-                        onScanFidoQr = onNavigateToFidoQrScan,
-                        onCloseHistoryPage = closeHistoryPage,
-                        passwordHistoryPageMode = passwordHistoryPageMode,
-                        passwordHistoryInitialTrashScopeKey = passwordHistoryInitialTrashScopeKey,
-                        onTrashSelectionModeChange = onTrashSelectionModeChange,
-                        onSelectionModeChange = { isSelectionMode, count, onExit, onSelectAll, onFavorite, onMoveToCategory, onStack, onDelete ->
-                            isPasswordSelectionMode = isSelectionMode
-                            selectedPasswordCount = count
-                            onExitPasswordSelection = onExit
-                            onSelectAllPasswords = onSelectAll
-                            onFavoriteSelectedPasswords = onFavorite
-                            onMoveToCategoryPasswords = onMoveToCategory
-                            onManualStackPasswords = onStack
-                            onDeleteSelectedPasswords = onDelete
-                        },
-                        onBackToTopVisibilityChange = { visible ->
-                            passwordListShowBackToTop = visible
-                        },
-                        scrollToTopRequestKey = passwordScrollToTopRequestKey,
-                        isAddingPasswordInline = isAddingPasswordInline,
-                        inlinePasswordEditorId = inlinePasswordEditorId,
-                        selectedPasswordId = selectedPasswordId,
-                        passwordNewItemDefaults = pendingInlinePasswordAddStorageDefaults ?: passwordNewItemDefaults,
-                        onInlinePasswordEditorBack = handleInlinePasswordEditorBack,
-                        onNavigateToAddWifi = onNavigateToAddWifi,
-                        onNavigateToAddSshKey = onNavigateToAddSshKey,
-                        pendingPasswordAuthenticatorQrResult = pendingPasswordAuthenticatorQrResult,
-                        onConsumePendingPasswordAuthenticatorQrResult =
-                            onConsumePendingPasswordAuthenticatorQrResult,
-                        onScanPasswordAuthenticatorQrCode = onScanPasswordAuthenticatorQrCode,
-                        totpViewModel = totpViewModel,
-                        bankCardViewModel = bankCardViewModel,
-                        noteViewModel = noteViewModel,
-                        documentViewModel = documentViewModel,
-                        billingAddressViewModel = billingAddressViewModel,
-                        passkeyViewModel = passkeyViewModel,
-                        biometricEnabled = appSettings.biometricEnabled,
-                        iconCardsEnabled = appSettings.iconCardsEnabled && appSettings.passwordPageIconEnabled,
-                        unmatchedIconHandlingStrategy = appSettings.unmatchedIconHandlingStrategy,
-                        onClearSelectedPassword = clearSelectedPasswordPaneItem,
-                        onEditPassword = handlePasswordEditOpen
-                        ,
-                        showStandaloneSettingsEntry = shouldHideBottomNavigation,
-                        onOpenStandaloneSettings = onNavigateToStandaloneSettings
+                        keepassDatabases = keepassDatabases,
+                        categories = pvCategories,
+                        onOpenPasswordDetail = onNavigateToPasswordDetail,
+                        onAddPassword = { onNavigateToAddPassword(null) },
                     )
-                    }
                 }
                 BottomNavItem.Authenticator -> {
                     AuthenticatorTabPane(

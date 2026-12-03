@@ -1483,8 +1483,6 @@
     <string name="color_scheme_description">Select a color scheme for the app</string>
     <string name="default_color_scheme">Default</string>
     <string name="hide_settings_items">Hide settings items</string>
-    <string name="passvault_style_home">PassVault style home</string>
-    <string name="passvault_style_home_desc">Account-book layout: category rail, flat list, A-Z index, green TOTP codes</string>
     <string name="hide_settings_items_desc">Hide less-used options on the settings page for a cleaner view</string>
     <string name="ocean_blue_scheme">Ocean Blue</string>
     <string name="passvault_blue_scheme">PassVault Blue</string>

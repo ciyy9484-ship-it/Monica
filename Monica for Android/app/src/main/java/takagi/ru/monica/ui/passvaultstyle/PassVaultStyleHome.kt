@@ -1,8 +1,5 @@
 package takagi.ru.monica.ui.passvaultstyle
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -18,174 +15,212 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.AlertDialog
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.platform.LocalContext
 import takagi.ru.monica.data.Category
+import takagi.ru.monica.data.LocalKeePassDatabase
 import takagi.ru.monica.data.PasswordEntry
-import takagi.ru.monica.data.SecureItem
+import takagi.ru.monica.keepass.KeePassPasswordNativeScope
 import takagi.ru.monica.util.TotpDataResolver
 import takagi.ru.monica.util.TotpGenerator
 import takagi.ru.monica.viewmodel.CategoryFilter
 import takagi.ru.monica.viewmodel.PasswordViewModel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
- * PassVault 风格主界面（账号本子式布局）：
- * 左侧分类栏 + 大标题行 + 扁平账号列表 + A-Z 索引条 + 底部弹层详情。
- * 只读映射 Monica 的数据源；编辑/详情仍跳转 Monica 原生页面。
+ * PassVault 风格主页（账号本子式布局）—— Monica 密码页的唯一样式。
+ *
+ * 数据管线与原生密码页完全同源：
+ * - 选中 KeePass 数据库分类时走 native 实时读取（holdNativeKeePassRead +
+ *   rememberKeePassListRead + filterNativeListRows），与原生 KeePass 视图一致；
+ * - 其余分类走 viewModel.passwordEntries（Room 投影，含 KeePass/Bitwarden/MDBX
+ *   投影条目）；
+ * - 分类切换直接调用 passwordViewModel.setCategoryFilter，映射真实的
+ *   CategoryFilter（All/Starred/Uncategorized/Custom/KeePassDatabase）。
+ * 「动态密码」是本地视图：对当前数据流过滤 authenticatorKey 非空的条目。
  */
 
-internal const val PV_CAT_2FA = "2fa"
-internal const val PV_CAT_ALL = "all"
-internal const val PV_CAT_FAV = "fav"
-internal const val PV_CAT_UNCATEGORIZED = "uncategorized"
+/** 分类条目：filter 为 null 表示「动态密码」本地视图。 */
+internal data class PvCategory(
+    val label: String,
+    val filter: CategoryFilter?,
+)
 
-/** 侧栏分类条目：id + 显示名 */
-internal data class PvCategory(val id: String, val label: String)
-
-@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun PassVaultStyleHome(
     passwordViewModel: PasswordViewModel,
+    localKeePassViewModel: takagi.ru.monica.viewmodel.LocalKeePassViewModel,
+    keepassDatabases: List<LocalKeePassDatabase>,
     categories: List<Category>,
     onOpenPasswordDetail: (Long) -> Unit,
     onAddPassword: () -> Unit,
-    onOpenSettings: () -> Unit,
-    onOpenGenerator: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
-    val allPasswords by passwordViewModel.allPasswordsForUi.collectAsState()
-    val searchQuery by passwordViewModel.searchQuery.collectAsState()
 
-    var selectedCat by rememberSaveable { mutableStateOf(PV_CAT_ALL) }
+    var selectedLabel by rememberSaveable { mutableStateOf(PV_CAT_ALL_LABEL) }
+    var twoFactorMode by rememberSaveable { mutableStateOf(false) }
     var localSearch by rememberSaveable { mutableStateOf("") }
-    var showGeneratorSheet by remember { mutableStateOf(false) }
 
-    val effectiveSearch = localSearch.ifBlank { searchQuery }
+    val currentFilter by passwordViewModel.categoryFilter.collectAsState()
+    val categoriesReady by passwordViewModel.categoriesReady.collectAsState()
 
-    // 动态密码视图：取自密码条目上绑定的 TOTP 密钥
-    val totpEntries = remember(allPasswords) {
-        allPasswords.filter { it.authenticatorKey.isNotBlank() }
-    }
-
-    val categoryItems = remember(categories, totpEntries.size) {
+    val categoryItems = remember(categories, keepassDatabases) {
         buildList {
-            add(PvCategory(PV_CAT_2FA, "动态密码"))
-            add(PvCategory(PV_CAT_ALL, "全部账号"))
-            add(PvCategory(PV_CAT_FAV, "我的收藏"))
-            add(PvCategory(PV_CAT_UNCATEGORIZED, "未分类"))
-            categories.forEach { add(PvCategory("cat:${it.id}", it.name)) }
-        }
-    }
-
-    val filtered = remember(allPasswords, totpEntries, selectedCat, effectiveSearch) {
-        val base = when {
-            selectedCat == PV_CAT_2FA -> totpEntries
-            selectedCat == PV_CAT_FAV -> allPasswords.filter { it.isFavorite }
-            selectedCat == PV_CAT_UNCATEGORIZED -> allPasswords.filter { it.categoryId == null }
-            selectedCat.startsWith("cat:") -> {
-                val catId = selectedCat.removePrefix("cat:").toLongOrNull()
-                allPasswords.filter { it.categoryId == catId }
+            add(PvCategory("动态密码", filter = null))
+            add(PvCategory("全部账号", filter = CategoryFilter.All))
+            add(PvCategory("我的收藏", filter = CategoryFilter.Starred))
+            add(PvCategory("未分类", filter = CategoryFilter.Uncategorized))
+            categories.forEach { add(PvCategory(it.name, filter = CategoryFilter.Custom(it.id))) }
+            keepassDatabases.forEach {
+                add(PvCategory(it.name.ifBlank { "KDBX" }, filter = CategoryFilter.KeePassDatabase(it.id)))
             }
-            else -> allPasswords
-        }
-        val q = effectiveSearch.trim().lowercase()
-        if (q.isBlank()) base else base.filter { entry ->
-            listOf(entry.title, entry.username, entry.email, entry.website)
-                .joinToString(" ").lowercase().contains(q)
         }
     }
 
-    val sorted = remember(filtered) {
-        // favorites 置顶，其余按中文拼音（Collator）+ 字母排序，和 PassVault 的账号本子一致
+    fun selectCategory(item: PvCategory) {
+        selectedLabel = item.label
+        twoFactorMode = item.filter == null
+        item.filter?.let(passwordViewModel::setCategoryFilter)
+    }
+
+    // VM filter 若已被恢复成某个分类（restoreLastCategoryFilter），回写选中标签。
+    LaunchedEffect(categoriesReady) {
+        if (!categoriesReady) return@LaunchedEffect
+        val restored = currentFilter
+        val matched = when (restored) {
+            is CategoryFilter.All -> "全部账号"
+            is CategoryFilter.Starred -> "我的收藏"
+            is CategoryFilter.Uncategorized -> "未分类"
+            is CategoryFilter.Custom -> categories.firstOrNull { it.id == restored.categoryId }?.name
+            is CategoryFilter.KeePassDatabase ->
+                keepassDatabases.firstOrNull { it.id == restored.databaseId }
+                    ?.name?.ifBlank { "KDBX" }
+            else -> null
+        }
+        if (matched != null) {
+            selectedLabel = matched
+            twoFactorMode = false
+        }
+    }
+
+    // ── 数据管线（与原生密码页同源） ──
+    val nativeScope = KeePassPasswordNativeScope.from(currentFilter)
+    if (nativeScope != null) {
+        DisposableEffect(nativeScope.databaseId) {
+            val nativeRead = passwordViewModel.holdNativeKeePassRead(nativeScope.databaseId, refresh = false)
+            val lockVersion = localKeePassViewModel.nativeLockVersions.value[nativeScope.databaseId] ?: 0L
+            onDispose {
+                nativeRead.close()
+                if ((localKeePassViewModel.nativeLockVersions.value[nativeScope.databaseId] ?: 0L) == lockVersion) {
+                    passwordViewModel.refreshKeePassOverviewAfterNativeRead(nativeScope.databaseId)
+                }
+            }
+        }
+    }
+    val nativeListRead = takagi.ru.monica.ui.password.rememberKeePassListRead(
+        nativeScope?.databaseId, passwordViewModel, localKeePassViewModel
+    )
+    val nativeRows = key(nativeListRead.snapshot, nativeScope, localSearch) {
+        produceState<List<PasswordEntry>?>(null) {
+            val snapshot = nativeListRead.snapshot
+            if (snapshot != null && nativeScope != null) value = withContext(kotlinx.coroutines.Dispatchers.Default) {
+                passwordViewModel.filterNativeListRows(snapshot.rows, nativeScope, localSearch)
+            }
+        }.value
+    }
+    val sharedPasswordEntries by passwordViewModel.passwordEntries.collectAsState()
+    val baseEntries = if (nativeScope != null) nativeRows.orEmpty() else sharedPasswordEntries
+
+    val search = localSearch.trim()
+    val filtered = remember(baseEntries, twoFactorMode, search, selectedLabel) {
+        var result = baseEntries
+        if (twoFactorMode) result = result.filter { it.authenticatorKey.isNotBlank() }
+        if (search.isNotBlank()) {
+            val q = search.lowercase()
+            result = result.filter { entry ->
+                listOf(entry.title, entry.username, entry.email, entry.website)
+                    .joinToString(" ").lowercase().contains(q)
+            }
+        }
         val collator = java.text.Collator.getInstance(java.util.Locale.CHINA)
-        filtered.sortedWith(
-            compareByDescending<PasswordEntry> { it.isFavorite }
-                .thenBy(collator) { it.title }
+        result.sortedWith(
+            compareByDescending<PasswordEntry> { it.isFavorite }.thenBy(collator) { it.title }
         )
     }
 
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
-    val indexMap = remember(sorted) { buildPvIndexMap(sorted) }
+    val indexMap = remember(filtered) { buildPvIndexMap(filtered) }
+    var showGeneratorSheet by remember { mutableStateOf(false) }
 
     Box(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         Column(Modifier.fillMaxSize()) {
-            // ── 顶行：大标题 + 新增 + 刷新 ──
             PvTopRow(onAdd = onAddPassword)
 
             Row(Modifier.weight(1f)) {
-                // ── 左侧分类栏 ──
                 PvCategoryRail(
                     categories = categoryItems,
-                    selected = selectedCat,
-                    onSelect = { selectedCat = it },
+                    selectedLabel = selectedLabel,
+                    onSelect = ::selectCategory,
                     modifier = Modifier.width(96.dp),
                 )
 
-                // ── 右侧内容 ──
                 Column(Modifier.weight(1f).fillMaxHeight()) {
-                    if (selectedCat == PV_CAT_2FA) {
+                    if (twoFactorMode) {
                         PvTotpProgressBar()
                     }
                     PvGeneratorEntry(onOpen = { showGeneratorSheet = true })
                     PvSearchField(
-                        value = effectiveSearch,
+                        value = localSearch,
                         onValueChange = { localSearch = it },
                         modifier = Modifier.padding(end = 22.dp, top = 2.dp, bottom = 4.dp),
                     )
                     Box(Modifier.weight(1f)) {
-                        if (sorted.isEmpty()) {
-                            PvEmptyView(catLabel = categoryItems.firstOrNull { it.id == selectedCat }?.label ?: "")
+                        if (filtered.isEmpty()) {
+                            PvEmptyView(catLabel = selectedLabel)
                         } else {
                             PvAccountList(
-                                entries = sorted,
+                                entries = filtered,
                                 listState = listState,
+                                twoFactorMode = twoFactorMode,
                                 onClick = { entry ->
-                                    if (selectedCat == PV_CAT_2FA) {
-                                        // 动态密码视图：点击复制验证码
+                                    if (twoFactorMode) {
                                         copyPvTotpCode(context, entry)
                                     } else {
                                         onOpenPasswordDetail(entry.id)
                                     }
                                 },
                                 onLongClick = { entry ->
-                                    if (selectedCat == PV_CAT_2FA) {
-                                        onOpenPasswordDetail(entry.id)
-                                    }
+                                    if (twoFactorMode) onOpenPasswordDetail(entry.id)
+                                },
+                                onToggleFavorite = { id, favorite ->
+                                    passwordViewModel.toggleFavorite(id, favorite)
                                 },
                             )
                             PvAlphabetIndex(
                                 indexMap = indexMap,
                                 modifier = Modifier.align(Alignment.CenterEnd),
-                                onSelect = { index ->
-                                    scope.launch { listState.scrollToItem(index) }
-                                },
+                                onSelect = { index -> scope.launch { listState.scrollToItem(index) } },
                             )
                         }
                     }
@@ -193,7 +228,6 @@ fun PassVaultStyleHome(
             }
         }
 
-        // 右下角 FAB
         FloatingActionButton(
             onClick = onAddPassword,
             modifier = Modifier
@@ -210,6 +244,8 @@ fun PassVaultStyleHome(
         PvGeneratorSheet(onDismiss = { showGeneratorSheet = false })
     }
 }
+
+private const val PV_CAT_ALL_LABEL = "全部账号"
 
 @Composable
 private fun PvTopRow(onAdd: () -> Unit) {
@@ -229,7 +265,7 @@ private fun PvTopRow(onAdd: () -> Unit) {
         IconButton(onClick = onAdd) {
             Icon(Icons.Default.Add, contentDescription = "新增", tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        IconButton(onClick = { /* 同步由 Monica 下拉或同步页触发 */ }) {
+        IconButton(onClick = { /* 同步由 Monica 同步页/下拉触发 */ }) {
             Icon(Icons.Default.Refresh, contentDescription = "刷新", tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
@@ -238,8 +274,8 @@ private fun PvTopRow(onAdd: () -> Unit) {
 @Composable
 private fun PvCategoryRail(
     categories: List<PvCategory>,
-    selected: String,
-    onSelect: (String) -> Unit,
+    selectedLabel: String,
+    onSelect: (PvCategory) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier.padding(start = 10.dp, top = 4.dp).fillMaxHeight()) {
@@ -249,7 +285,7 @@ private fun PvCategoryRail(
                 .verticalScroll(rememberScrollState())
         ) {
             categories.forEach { cat ->
-                val isSelected = cat.id == selected
+                val isSelected = cat.label == selectedLabel
                 Text(
                     text = cat.label,
                     fontSize = if (isSelected) 15.sp else 14.sp,
@@ -260,12 +296,12 @@ private fun PvCategoryRail(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable { onSelect(cat.id) }
+                        .clickable { onSelect(cat) }
                         .padding(vertical = 10.dp),
                 )
             }
         }
-        IconButton(onClick = { /* 设置入口由 Monica 底栏承担 */ }) {
+        IconButton(onClick = { /* 设置由 Monica 底栏承担 */ }) {
             Icon(
                 Icons.Default.Settings,
                 contentDescription = "设置",
@@ -323,8 +359,7 @@ private fun PvSearchField(
 
 @Composable
 private fun PvTotpProgressBar() {
-    // 每 30 秒一圈的进度指示（视觉件，与验证器页共用节拍可后续接入）
-    val frac = remember {
+    val fraction = remember {
         val epoch = System.currentTimeMillis() / 1000
         (epoch % 30) / 30f
     }
@@ -339,7 +374,7 @@ private fun PvTotpProgressBar() {
         Box(
             Modifier
                 .fillMaxHeight()
-                .fillMaxWidth(frac.coerceIn(0f, 1f))
+                .fillMaxWidth(fraction.coerceIn(0f, 1f))
                 .clip(RoundedCornerShape(2.dp))
                 .background(MaterialTheme.colorScheme.primary),
         )
@@ -351,8 +386,10 @@ private fun PvTotpProgressBar() {
 private fun PvAccountList(
     entries: List<PasswordEntry>,
     listState: LazyListState,
+    twoFactorMode: Boolean,
     onClick: (PasswordEntry) -> Unit,
     onLongClick: (PasswordEntry) -> Unit,
+    onToggleFavorite: (Long, Boolean) -> Unit,
 ) {
     LazyColumn(
         state = listState,
@@ -362,8 +399,10 @@ private fun PvAccountList(
         itemsIndexed(entries, key = { _, item -> item.id }) { _, entry ->
             PvAccountRow(
                 entry = entry,
+                twoFactorMode = twoFactorMode,
                 onClick = { onClick(entry) },
                 onLongClick = { onLongClick(entry) },
+                onToggleFavorite = onToggleFavorite,
             )
         }
     }
@@ -373,8 +412,10 @@ private fun PvAccountList(
 @Composable
 private fun PvAccountRow(
     entry: PasswordEntry,
+    twoFactorMode: Boolean,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
+    onToggleFavorite: (Long, Boolean) -> Unit,
 ) {
     var totpCode by remember(entry.id, entry.authenticatorKey) { mutableStateOf<String?>(null) }
     LaunchedEffect(entry.id, entry.authenticatorKey) {
@@ -383,17 +424,14 @@ private fun PvAccountRow(
             totpCode = null
             return@LaunchedEffect
         }
-        totpCode = runCatching {
-            val parsed = TotpDataResolver.parseStoredItemData(secret, entry.title, entry.username)
-            parsed?.let { TotpGenerator.generateOtp(it) }
+        suspend fun compute(): String? = runCatching {
+            TotpDataResolver.parseStoredItemData(secret, entry.title, entry.username)
+                ?.let { TotpGenerator.generateOtp(it) }
         }.getOrNull()
-        // 每 15s 刷新一次（30s 窗口的一半，保证码不过期太久）
+        totpCode = compute()
         while (true) {
             kotlinx.coroutines.delay(15_000)
-            totpCode = runCatching {
-                val parsed = TotpDataResolver.parseStoredItemData(secret, entry.title, entry.username)
-                parsed?.let { TotpGenerator.generateOtp(it) }
-            }.getOrNull()
+            totpCode = compute()
         }
     }
 
@@ -441,16 +479,20 @@ private fun PvAccountRow(
                 )
             }
         }
+        val favorite = entry.isFavorite
         Text(
-            if (entry.isFavorite) "★" else "☆",
-            fontSize = 15.sp,
-            color = if (entry.isFavorite) Color(0xFFF5A623) else MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(start = 6.dp),
+            if (favorite) "★" else "☆",
+            fontSize = 16.sp,
+            color = if (favorite) Color(0xFFF5A623) else MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier
+                .padding(start = 6.dp)
+                .clickable {
+                    if (!twoFactorMode) onToggleFavorite(entry.id, !favorite)
+                },
         )
     }
 }
 
-/** PassVault 风格的站点徽标：蓝色圆角方块 + 首字母（PassVault 无网时就是这类色块） */
 @Composable
 private fun PvSiteBadge(entry: PasswordEntry) {
     val letter = entry.title.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "?"
@@ -493,8 +535,8 @@ internal fun buildPvIndexMap(entries: List<PasswordEntry>): Map<Char, Int> {
 
 private fun copyPvTotpCode(context: android.content.Context, entry: PasswordEntry) {
     val code = runCatching {
-        val parsed = TotpDataResolver.parseStoredItemData(entry.authenticatorKey, entry.title, entry.username)
-        parsed?.let { TotpGenerator.generateOtp(it) }
+        TotpDataResolver.parseStoredItemData(entry.authenticatorKey, entry.title, entry.username)
+            ?.let { TotpGenerator.generateOtp(it) }
     }.getOrNull() ?: return
     val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
     clipboard.setPrimaryClip(android.content.ClipData.newPlainText("TOTP", code))
